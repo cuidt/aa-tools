@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AA分账 + 消费记录</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen flex justify-center">
+
+  <!-- 容器（手机优先） -->
+  <div class="w-full max-w-md bg-white min-h-screen p-4 pb-32">
+
+    <!-- 标题（固定） -->
+    <div class="sticky top-0 bg-white z-10 pb-2">
+      <h1 class="text-lg font-bold text-center">AA记账工具</h1>
+    </div>
+
+    <!-- 输入区 -->
+    <div class="mt-4 space-y-2">
+      <input id="item" type="text" placeholder="项目（如：买菜）" class="w-full p-3 border rounded-lg text-base" />
+      <input id="amount" type="number" placeholder="金额（如：10）" class="w-full p-3 border rounded-lg text-base" />
+
+      <!-- 单选按钮（优化版） -->
+      <div class="flex gap-2 bg-gray-100 p-1 rounded-xl">
+        <label class="flex-1 cursor-pointer">
+          <input type="radio" name="payer" value="me" checked class="hidden peer" />
+          <div class="text-center py-2 rounded-lg peer-checked:bg-blue-500 peer-checked:text-white">我</div>
+        </label>
+        <label class="flex-1 cursor-pointer">
+          <input type="radio" name="payer" value="friend" class="hidden peer" />
+          <div class="text-center py-2 rounded-lg peer-checked:bg-blue-500 peer-checked:text-white">朋友</div>
+        </label>
+      </div>
+
+      <button onclick="addRecord()" class="w-full bg-green-500 text-white p-3 rounded-lg text-base active:scale-95">添加记录</button>
+    </div>
+
+    <!-- 列表 -->
+    <ul id="list" class="mt-4 space-y-2"></ul>
+
+    <!-- 汇总 -->
+    <div class="mt-4 text-sm space-y-1 text-center">
+      <div>总金额：<span id="total">0</span> 元</div>
+      <div>我已支付：<span id="meTotal">0</span> 元</div>
+      <div>朋友已支付：<span id="friendTotal">0</span> 元</div>
+    </div>
+
+    <!-- 底部结算按钮（像App） -->
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white p-3 border-t shadow-lg">
+      <button onclick="calculateAA()" class="w-full bg-blue-500 text-white p-3 rounded-lg text-base">AA结算</button>
+      <div id="result" class="mt-2 text-center font-semibold"></div>
+    </div>
+
+  </div>
+
+  <script>
+    let records = [];
+
+    const STORAGE_KEY = 'aa_records_v1';
+
+    window.onload = function () {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        records = JSON.parse(saved);
+        render();
+      }
+    };
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function getSelectedPayer() {
+      return document.querySelector('input[name="payer"]:checked').value;
+    }
+
+    function addRecord() {
+      const item = document.getElementById('item').value.trim();
+      const amount = parseFloat(document.getElementById('amount').value);
+      const payer = getSelectedPayer();
+
+      if (!item || isNaN(amount)) return;
+
+      records.push({ item, amount, payer });
+      save();
+      render();
+
+      document.getElementById('item').value = '';
+      document.getElementById('amount').value = '';
+    }
+
+    function deleteRecord(index) {
+      records.splice(index, 1);
+      save();
+      render();
+    }
+
+    function render() {
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      let total = 0;
+      let meTotal = 0;
+      let friendTotal = 0;
+
+      records.forEach((r, i) => {
+        total += r.amount;
+        if (r.payer === 'me') meTotal += r.amount;
+        else friendTotal += r.amount;
+
+        const li = document.createElement('li');
+        li.className = 'flex justify-between items-center bg-gray-100 p-3 rounded-lg text-sm';
+        li.innerHTML = `
+          <div>
+            <div>${r.item}</div>
+            <div class="text-xs text-gray-500">${r.payer === 'me' ? '我' : '朋友'}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span>${r.amount} 元</span>
+            <button onclick="deleteRecord(${i})" class="text-red-500 text-xs">删除</button>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+
+      document.getElementById('total').innerText = total.toFixed(2);
+      document.getElementById('meTotal').innerText = meTotal.toFixed(2);
+      document.getElementById('friendTotal').innerText = friendTotal.toFixed(2);
+    }
+
+    function calculateAA() {
+      const total = records.reduce((sum, r) => sum + r.amount, 0);
+      const meTotal = records.filter(r => r.payer === 'me').reduce((s, r) => s + r.amount, 0);
+      const perPerson = total / 2;
+
+      const need = perPerson - meTotal;
+
+      let text = '';
+      if (need > 0) {
+        text = `你需要给朋友 ${need.toFixed(2)} 元`;
+      } else if (need < 0) {
+        text = `朋友需要给你 ${Math.abs(need).toFixed(2)} 元`;
+      } else {
+        text = '刚好AA';
+      }
+
+      document.getElementById('result').innerText = text;
+    }
+  </script>
+</body>
+</html>
